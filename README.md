@@ -1,4 +1,4 @@
-# TrivaQuiz
+# TriviaQuiz
 Project for the Computer Networks course, Computer Engineering, University of Pisa
 
 # Instructions
@@ -13,12 +13,12 @@ Project for the Computer Networks course, Computer Engineering, University of Pi
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/PaoloWalsh/TrivaQuiz.git
+git clone https://github.com/PaoloWalsh/triviaquiz.git
 ```
 
 ### 2. Navigate to the Directory
 ```bash
-cd TrivaQuiz
+cd triviaquiz
 ```
 
 ### 3. Build the Project

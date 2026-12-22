@@ -17,13 +17,13 @@ extern Theme *themes[NUMBER_THEMES];
  
 extern int themes_created;
 
-void createTheme(char*);
+void createTheme(const char*);
 
 void freeTheme(Theme*);
 
-int getThemeIndex(char*);
+int getThemeIndex(const char*);
 
-int isCorrectAnswer(int, int, char*);
+int isCorrectAnswer(int, int, const char*);
 
 void addClientThemeRanking(Theme *, ClientInfo*);
 

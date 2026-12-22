@@ -6,16 +6,21 @@
 
 ClientInfo* createClient(){
     ClientInfo* client = malloc(sizeof(ClientInfo));
-    strcpy(client->username, "unset-username");
+    if (client == NULL) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
+    }
+    client->username[0] = '\0';
     client->question = 0;
+    client->socket = -1;
     memset(client->score, 0, sizeof(client->score));
     client->state = CHOOSING_NAME;
     memset(client->themes, 0, sizeof(client->themes));
     return client;
 }
 
-void setClientName(ClientInfo *client, char *name){
-    strcpy(client->username, name);
+void setClientName(ClientInfo *client, const char *name){
+    snprintf(client->username, sizeof(client->username), "%s", name);
 }
 
 // restituisce l'indice del tema attivo di un client
@@ -73,15 +78,19 @@ void printArrayUsername(Vector *a){
     printf("\nI client attualmente collegati sono (%d):\n", a->used);
     for(int i = 0; i < a->used; i++){
         ClientInfo *c = (ClientInfo*)a->array[i];
-        printf("\t%d. %s\n", (i+1),c->username);
+        const char *name = (c->username[0] != '\0') ? c->username : "<unset>";
+        printf("\t%d. %s\n", (i+1), name);
     }
 }
 
 // trova un client in un vector in base al suo username
-int findArrayUsername(Vector *a, char *username){
+int findArrayUsername(Vector *a, const char *username){
+    if (username == NULL || username[0] == '\0') {
+        return -1;
+    }
     for(int i = 0; i < a->used; i++) {
         ClientInfo *c = (ClientInfo*)a->array[i];
-        if(strcmp(c->username, username) == 0)
+        if(c->username[0] != '\0' && strcmp(c->username, username) == 0)
             return i;
     }
     return -1;

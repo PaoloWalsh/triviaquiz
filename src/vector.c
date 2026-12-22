@@ -6,7 +6,11 @@
 
 // alloca l'array di void* sullo heap e inizializza le variabili
 void initArray(Vector *a) {
-    a->array = malloc(VECTOR_INIT_SIZE * sizeof(void*));
+    a->array = malloc((size_t)VECTOR_INIT_SIZE * sizeof(void*));
+    if (a->array == NULL) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
+    }
     a->used = 0;
     a->size = VECTOR_INIT_SIZE;
 }
@@ -15,8 +19,14 @@ void initArray(Vector *a) {
 // rialloca l'array raddoppiandone la dimensione
 void insertArray(Vector *a, void* data) {
     if (a->used == a->size) {
-        a->size *= 2;
-        a->array = realloc(a->array, a->size * sizeof(void*));
+        int new_size = (a->size > 0) ? a->size * 2 : VECTOR_INIT_SIZE;
+        void** new_array = realloc(a->array, (size_t)new_size * sizeof(void*));
+        if (new_array == NULL) {
+            perror("realloc");
+            exit(EXIT_FAILURE);
+        }
+        a->array = new_array;
+        a->size = new_size;
     }
     a->array[a->used++] = data;
 }
@@ -33,6 +43,9 @@ int findArray(Vector *a, void* data) {
 // rimuove un elemento dall'array
 void removeArray(Vector *a, void* data) {
     int index = findArray(a, data);
+    if (index < 0) {
+        return;
+    }
     int last_used_index = --a->used;
     a->array[index] = a->array[last_used_index];
 }

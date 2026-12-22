@@ -18,7 +18,7 @@ git clone https://github.com/PaoloWalsh/TrivaQuiz.git
 
 ### 2. Navigate to the Directory
 ```bash
-cd TriviaQuiz
+cd TrivaQuiz
 ```
 
 ### 3. Build the Project

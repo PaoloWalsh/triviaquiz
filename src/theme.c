@@ -6,49 +6,103 @@
 #include "../include/constants.h"
 
 
+// funzione di utilità per eliminare eventuali '\r' o '\n' in fondo alla stringa
+static void removeNewLineChar(char *string) {
+    size_t len = strlen(string);
+    while (len > 0 && (string[len - 1] == '\n' || string[len - 1] == '\r')) {
+        string[--len] = '\0';
+    }
+}
+
+static int equalsIgnoreCase(const char *a, const char *b) {
+    while (*a != '\0' && *b != '\0') {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
 // crea un tema caricando le domande e risposte in vettori e aggiunge il tema al vettore mantenuto dal server
-void createTheme(char* name) {
+void createTheme(const char* name) {
     if(themes_created >= NUMBER_THEMES)
         return;
-    Theme* theme = (Theme*)malloc(sizeof(Theme));
+    Theme* theme = malloc(sizeof(Theme));
+    if (theme == NULL) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
+    }
     theme->name = malloc(BUF_LEN);
-    strcpy(theme->name, name);
     theme->file_path = malloc(BUF_LEN);
-    strcpy(theme->file_path, "txt/");
-    strcat(theme->file_path, theme->name);
-    strcat(theme->file_path, ".txt");
+    if (theme->name == NULL || theme->file_path == NULL) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
+    }
+    snprintf(theme->name, BUF_LEN, "%s", name);
+    snprintf(theme->file_path, BUF_LEN, "txt/%s.txt", theme->name);
     initArray(&theme->ranking);
-    // aggiungo il tema al vettore che contiene i nomi dei temi
-    themes[themes_created] = theme;
-    themes_created++;
 
-    FILE* file;
-    if ((file = fopen(theme->file_path,"r")) == NULL){
-        printf("Error! opening file\n");
-        exit(1);
+    FILE* file = fopen(theme->file_path, "r");
+    if (file == NULL){
+        fprintf(stderr, "Error opening file: %s\n", theme->file_path);
+        exit(EXIT_FAILURE);
     }
     for(int i = 0; i < NUMBER_QUESTIONS; i++){
         theme->questions[i] = malloc(BUF_LEN);
+        if (theme->questions[i] == NULL) {
+            perror("malloc");
+            fclose(file);
+            exit(EXIT_FAILURE);
+        }
         // creo un vector di risposte corrette per ogni domanda
         initArray(&theme->answers[i]);
         char string[BUF_LEN];
-        fgets(string, sizeof(string), file);
-        strcpy(theme->questions[i], string);
-        fgets(string, sizeof(string), file);
+        if (fgets(string, sizeof(string), file) == NULL) {
+            fprintf(stderr, "Error reading question %d from %s\n", i + 1, theme->file_path);
+            fclose(file);
+            exit(EXIT_FAILURE);
+        }
+        snprintf(theme->questions[i], BUF_LEN, "%s", string);
+        if (fgets(string, sizeof(string), file) == NULL) {
+            fprintf(stderr, "Error reading answer count for question %d from %s\n", i + 1, theme->file_path);
+            fclose(file);
+            exit(EXIT_FAILURE);
+        }
         int number_answers = atoi(string);
+        if (number_answers <= 0) {
+            fprintf(stderr, "Invalid answer count (%d) in %s\n", number_answers, theme->file_path);
+            fclose(file);
+            exit(EXIT_FAILURE);
+        }
         for(int j = 0; j < number_answers; j++) {
-            fgets(string, sizeof(string), file);
+            if (fgets(string, sizeof(string), file) == NULL) {
+                fprintf(stderr, "Error reading answer %d for question %d from %s\n", j + 1, i + 1, theme->file_path);
+                fclose(file);
+                exit(EXIT_FAILURE);
+            }
+            removeNewLineChar(string);
             char* answer = malloc(BUF_LEN);
-            strcpy(answer, string);
+            if (answer == NULL) {
+                perror("malloc");
+                fclose(file);
+                exit(EXIT_FAILURE);
+            }
+            snprintf(answer, BUF_LEN, "%s", string);
             insertArray(&theme->answers[i], answer);
         }
     }
     fclose(file);
+
+    // aggiungo il tema al vettore che contiene i temi
+    themes[themes_created] = theme;
+    themes_created++;
 }
 
 // dato il nome di un tema restituisce l'indice del tema all'interno del vettore mantenuto dal server
-int getThemeIndex(char* theme_name) {
-    for(int i = 0; i < NUMBER_THEMES; i++){
+int getThemeIndex(const char* theme_name) {
+    for(int i = 0; i < themes_created; i++){
         if(strcmp(themes[i]->name, theme_name) == 0)
             return i;
     }
@@ -69,34 +123,23 @@ void freeTheme(Theme* theme) {
     free(theme);
 }
 
-// funzione di utilità per eliminare il carattere '\n' se presente in fondo alla stringa
-void removeNewLineChar(char *string) {
-    if (string[strlen(string) - 1] == '\n') {
-        string[strlen(string) - 1] = '\0';
-    }
-}
-
 // verifica che la risposta dell'utente sia uguale a una delle risposte possibili per la domanda in esame
-int isCorrectAnswer(int theme_index, int question_index, char *user_answer){
-    removeNewLineChar(user_answer);
+int isCorrectAnswer(int theme_index, int question_index, const char *user_answer){
+    if (theme_index < 0 || theme_index >= themes_created ||
+        question_index < 0 || question_index >= NUMBER_QUESTIONS ||
+        user_answer == NULL) {
+        return -1;
+    }
+    char trimmed_answer[BUF_LEN];
+    snprintf(trimmed_answer, sizeof(trimmed_answer), "%s", user_answer);
+    removeNewLineChar(trimmed_answer);
+
     Theme *current_theme = themes[theme_index];
     for(int i = 0; i < current_theme->answers[question_index].used; i++){
-        char* answer = (char*)current_theme->answers[question_index].array[i];
-        removeNewLineChar(answer);
-        // converte le stringe a lettere minuscole in modo tale da fare un confronto case insensitive
-        int j = 0;
-        while (answer[j]) {
-            answer[j] = tolower(answer[j]);
-            j++;
-        }
-        j = 0;
-        while (user_answer[j]) {
-            user_answer[j] = tolower(user_answer[j]);
-            j++;
-        }
-        if(strcmp(answer, user_answer) == 0){
+        const char* answer = (const char*)current_theme->answers[question_index].array[i];
+        if (equalsIgnoreCase(answer, trimmed_answer)) {
             return 1;
-        } 
+        }
     }
     return -1;
 }
@@ -176,43 +219,72 @@ void printRankings() {
 }
 
 // restituisce in una stringa una classifica
-// la dimensione del buffer dipende dal numero di client
+// la dimensione del buffer viene calcolata esattamente
 char* getRanking(Theme *t){
-    char *buffer;
-    int ranking_lines = t->ranking.used + 1;
-    buffer = malloc(RANKING_ROW * ranking_lines);
-    strcpy(buffer, "\nTema - ");
-    strcat(buffer, t->name);
-    strcat(buffer, " - Classifica:\n");
     int theme_index = getThemeIndex(t->name);
     int length = getArrayLength(&t->ranking);
-    if(length == 0){
-        strcat(buffer, "\tClassifica vuota\n");
+
+    size_t total_len = (size_t)snprintf(NULL, 0, "\nTema - %s - Classifica:\n", t->name);
+    if (length == 0) {
+        total_len += strlen("\tClassifica vuota\n");
+    } else {
+        for (int i = 0; i < length; i++) {
+            ClientInfo* current_client = t->ranking.array[i];
+            total_len += (size_t)snprintf(NULL, 0, "\t%d. %s, punteggio: %d\n",
+                                          i + 1, current_client->username,
+                                          current_client->score[theme_index]);
+        }
     }
-    for(int i = 0; i < length; i++) {
-        ClientInfo* current_client = t->ranking.array[i];
-        char temp_buffer[BUF_LEN];
-        sprintf(temp_buffer, "\t%d. %s, punteggio: %d\n", i+1, current_client->username, current_client->score[theme_index]);
-        strcat(buffer, temp_buffer);
+    total_len += strlen("\n");
+
+    char *buffer = malloc(total_len + 1);
+    if (buffer == NULL) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
     }
-    strcat(buffer, "\n");
+
+    size_t offset = 0;
+    offset += (size_t)snprintf(buffer + offset, total_len + 1 - offset,
+                               "\nTema - %s - Classifica:\n", t->name);
+    if (length == 0) {
+        offset += (size_t)snprintf(buffer + offset, total_len + 1 - offset,
+                                   "\tClassifica vuota\n");
+    } else {
+        for (int i = 0; i < length; i++) {
+            ClientInfo* current_client = t->ranking.array[i];
+            offset += (size_t)snprintf(buffer + offset, total_len + 1 - offset,
+                                       "\t%d. %s, punteggio: %d\n",
+                                       i + 1, current_client->username,
+                                       current_client->score[theme_index]);
+        }
+    }
+    snprintf(buffer + offset, total_len + 1 - offset, "\n");
     return buffer;
 }
 
 // restituisce in una stringa tutte le classifiche
-// la dimensione del buffer dipende dal numero di client e di temi
+// la dimensione del buffer viene calcolata esattamente
 char* getRankings() {
-    char *buffer;
-    int ranking_lines = clients.used + 1;
-    int total_ranking_lines = NUMBER_THEMES * ranking_lines;
-    buffer = malloc(RANKING_ROW * total_ranking_lines);
-    strcpy(buffer, "");
-    for(int i = 0; i < NUMBER_THEMES; i++){
-        Theme* current_theme = themes[i];
-        char *temp_buffer = getRanking(current_theme);
-        strcat(buffer, temp_buffer);
-        free(temp_buffer);
+    char *parts[NUMBER_THEMES];
+    size_t total_len = 0;
+    for (int i = 0; i < themes_created; i++) {
+        parts[i] = getRanking(themes[i]);
+        total_len += strlen(parts[i]);
     }
+    char *buffer = malloc(total_len + 1);
+    if (buffer == NULL) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
+    }
+    size_t offset = 0;
+    buffer[0] = '\0';
+    for (int i = 0; i < themes_created; i++) {
+        size_t part_len = strlen(parts[i]);
+        memcpy(buffer + offset, parts[i], part_len);
+        offset += part_len;
+        free(parts[i]);
+    }
+    buffer[offset] = '\0';
     return buffer;
 }
 
@@ -226,8 +298,8 @@ void printThemeCompleted(Theme *t){
         ClientInfo* current_client = t->ranking.array[i];
         if(current_client->themes[theme_index] != -1)
             continue;
-        printf("\t%d. %s, punteggio: %d\n", i+1, current_client->username, current_client->score[theme_index]);
         completed_counter++;
+        printf("\t%d. %s, punteggio: %d\n", completed_counter, current_client->username, current_client->score[theme_index]);
     }
     if(length == 0 || completed_counter == 0){
         printf("\tNessun client ha ancora completato il tema\n");

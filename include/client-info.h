@@ -23,7 +23,7 @@ extern Vector clients;
 
 ClientInfo* createClient();
 
-void setClientName(ClientInfo*, char*);
+void setClientName(ClientInfo*, const char*);
 
 int findClientTheme(ClientInfo*);
 
@@ -35,7 +35,7 @@ void freeClient(ClientInfo*);
 
 /* Funzioni per la manipolazione dei vettori */
 void printArrayUsername(Vector *);
-int findArrayUsername(Vector *, char *);
+int findArrayUsername(Vector *, const char *);
 int findArraySocket(Vector *, int);
 
 #endif

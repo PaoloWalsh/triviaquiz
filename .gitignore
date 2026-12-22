@@ -1,0 +1,9 @@
+# Build artifacts
+build/
+/server
+/client
+*.o
+*.dSYM/
+
+# macOS
+.DS_Store
